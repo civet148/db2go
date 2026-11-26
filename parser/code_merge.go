@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/format"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/civet148/log"
@@ -237,6 +238,9 @@ func mergeTypes(base, work *GoFileParseResult) (types []*TypeInfo) {
 				if isEmptyComment(bl.Comment) && !isEmptyComment(line.Comment) {
 					bl.Comment = line.Comment
 				}
+				if bl.GetIsStruct() && line.GetIsStruct() { // 合并字段tag，相同tag以数据库导出为准，工作区独有的tag保留
+					bl.Tag = mergeStructTags(bl.GetTag(), line.GetTag())
+				}
 				if line.GetField() != "" && bl.GetType() != line.GetType() { // 数据库导出的字段类型跟当前工作区代码不一致，以工作区代码为准
 					getterKey := fmt.Sprintf("Func.%s.Get%s", bt.Name, line.Field)
 					setterKey := fmt.Sprintf("Func.%s.Set%s", bt.Name, line.Field)
@@ -270,6 +274,244 @@ func mergeTypes(base, work *GoFileParseResult) (types []*TypeInfo) {
 		types = append(types, bt)
 	}
 	return types
+}
+
+// structTagItem 结构体tag中的单个定义（key:"value"）
+type structTagItem struct {
+	key   string
+	raw   string
+	value string
+}
+
+// tagDeclaration 分号分隔tag值中的单个声明（如gorm中的column:user_name）
+type tagDeclaration struct {
+	key string
+	raw string
+}
+
+// mergeStructTags 合并两个结构体字段tag。
+// 相同key的tag以base(数据库导出)为准，work(工作区)中独有的tag追加到结果中。
+// 对于gorm这类通过分号分隔声明的tag，再按声明项做一次合并。
+func mergeStructTags(baseTag, workTag string) string {
+	baseTag = strings.TrimSpace(baseTag)
+	workTag = strings.TrimSpace(workTag)
+	if baseTag == "" {
+		return workTag
+	}
+	if workTag == "" {
+		return baseTag
+	}
+
+	baseItems := parseStructTags(baseTag)
+	workItems := parseStructTags(workTag)
+	if len(baseItems) == 0 || len(workItems) == 0 {
+		return baseTag
+	}
+
+	workItemMap := make(map[string]structTagItem, len(workItems))
+	for _, item := range workItems {
+		if _, ok := workItemMap[item.key]; !ok {
+			workItemMap[item.key] = item
+		}
+	}
+
+	baseKeys := make(map[string]struct{}, len(baseItems))
+	merged := make([]string, 0, len(baseItems)+len(workItems))
+	changed := false
+	for _, item := range baseItems {
+		mergedRaw := item.raw
+		if workItem, ok := workItemMap[item.key]; ok {
+			if value, ok := mergeTagDeclarations(item.key, item.value, workItem.value); ok {
+				mergedRaw = item.key + ":" + strconv.Quote(value)
+				changed = true
+			}
+		}
+		merged = append(merged, mergedRaw)
+		baseKeys[item.key] = struct{}{}
+	}
+
+	for _, item := range workItems {
+		if _, ok := baseKeys[item.key]; ok {
+			continue
+		}
+		baseKeys[item.key] = struct{}{}
+		merged = append(merged, item.raw)
+		changed = true
+	}
+	if !changed {
+		return baseTag
+	}
+	return "`" + strings.Join(merged, " ") + "`"
+}
+
+// mergeTagDeclarations 合并分号分隔的tag声明。
+// 相同声明名以base(数据库导出)为准，work(工作区)中独有的声明追加到结果中。
+func mergeTagDeclarations(key, baseValue, workValue string) (string, bool) {
+	// gorm tag固定按分号合并；其他tag只有在值包含分号时才按分号声明合并
+	if !strings.EqualFold(key, "gorm") && !strings.Contains(baseValue, ";") && !strings.Contains(workValue, ";") {
+		return "", false
+	}
+	baseValue = strings.TrimSpace(baseValue)
+	workValue = strings.TrimSpace(workValue)
+	if baseValue == "" || workValue == "" {
+		return "", false
+	}
+
+	baseDecls, baseTrailing := parseTagDeclarations(baseValue)
+	workDecls, _ := parseTagDeclarations(workValue)
+	if len(baseDecls) == 0 || len(workDecls) == 0 {
+		return "", false
+	}
+
+	baseKeys := make(map[string]struct{}, len(baseDecls))
+	merged := make([]string, 0, len(baseDecls)+len(workDecls))
+	for _, decl := range baseDecls {
+		merged = append(merged, decl.raw)
+		baseKeys[decl.key] = struct{}{}
+	}
+
+	var extra []string
+	for _, decl := range workDecls {
+		if _, ok := baseKeys[decl.key]; ok {
+			continue
+		}
+		baseKeys[decl.key] = struct{}{}
+		extra = append(extra, decl.raw)
+	}
+	if len(extra) == 0 {
+		return "", false
+	}
+	merged = append(merged, extra...)
+
+	value := strings.Join(merged, ";")
+	if baseTrailing {
+		value += ";"
+	}
+	return value, true
+}
+
+// parseTagDeclarations 解析分号分隔的tag值，保留声明顺序和base的结尾分号风格。
+func parseTagDeclarations(value string) (decls []tagDeclaration, trailing bool) {
+	parts := splitTagDeclarations(value)
+	if len(parts) > 0 && strings.TrimSpace(parts[len(parts)-1]) == "" {
+		trailing = true
+	}
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		key := part
+		if idx := strings.IndexByte(part, ':'); idx >= 0 {
+			key = part[:idx]
+		}
+		decls = append(decls, tagDeclaration{
+			key: strings.ToUpper(strings.TrimSpace(key)),
+			raw: part,
+		})
+	}
+	return decls, trailing
+}
+
+// splitTagDeclarations 按分号拆分tag值，忽略引号内和反斜杠转义的分号。
+func splitTagDeclarations(value string) []string {
+	var parts []string
+	start := 0
+	var quote byte
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if c == '\\' {
+			i++
+			continue
+		}
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '\'', '"':
+			quote = c
+		case ';':
+			parts = append(parts, value[start:i])
+			start = i + 1
+		}
+	}
+	parts = append(parts, value[start:])
+	return parts
+}
+
+// parseStructTags 解析结构体tag为key和原始定义，保留原始顺序。
+func parseStructTags(tag string) []structTagItem {
+	tag = strings.TrimSpace(tag)
+	if tag == "" {
+		return nil
+	}
+	if tag[0] == '"' { // 双引号字符串形式的tag
+		if unquoted, err := strconv.Unquote(tag); err == nil {
+			tag = unquoted
+		}
+	} else {
+		tag = strings.TrimPrefix(tag, "`")
+		tag = strings.TrimSuffix(tag, "`")
+	}
+
+	var items []structTagItem
+	for i := 0; i < len(tag); {
+		for i < len(tag) && isTagSpace(tag[i]) {
+			i++
+		}
+		if i >= len(tag) {
+			break
+		}
+		start := i
+		for i < len(tag) && tag[i] != ':' && !isTagSpace(tag[i]) {
+			i++
+		}
+		if i >= len(tag) || tag[i] != ':' { // 非法定义，按原样保留
+			for i < len(tag) && !isTagSpace(tag[i]) {
+				i++
+			}
+			items = append(items, structTagItem{key: tag[start:i], raw: tag[start:i]})
+			continue
+		}
+		key := tag[start:i]
+		i++ // 跳过冒号
+		valueStart := i
+		if i < len(tag) && tag[i] == '"' {
+			i++
+			for i < len(tag) {
+				if tag[i] == '\\' {
+					i += 2
+					continue
+				}
+				if tag[i] == '"' {
+					i++
+					break
+				}
+				i++
+			}
+		} else {
+			for i < len(tag) && !isTagSpace(tag[i]) {
+				i++
+			}
+		}
+		if key != "" {
+			value := tag[valueStart:i]
+			if strings.HasPrefix(value, "\"") {
+				if unquoted, err := strconv.Unquote(value); err == nil {
+					value = unquoted
+				}
+			}
+			items = append(items, structTagItem{key: key, raw: tag[start:i], value: value})
+		}
+	}
+	return items
+}
+
+func isTagSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r'
 }
 
 func mergeFuncs(base, work *GoFileParseResult) []*CodeBlock {
