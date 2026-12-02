@@ -96,7 +96,8 @@ CREATE TABLE `user_profiles` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `idx_user_profiles_user_id` (`user_id`),
   KEY `idx_user_profiles_created_at` (`created_at`),
-  KEY `idx_user_profiles_updated_at` (`updated_at`)
+  KEY `idx_user_profiles_updated_at` (`updated_at`),
+  CONSTRAINT `fk_users_profile` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `user_roles` (
@@ -131,4 +132,4 @@ CREATE TABLE `users` (
   KEY `idx_users_updated_at` (`updated_at`),
   KEY `idx_users_left_val` (`left_val`),
   KEY `idx_users_right_val` (`right_val`)
-) ENGINE=InnoDB AUTO_INCREMENT=301 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=648717797358311117 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
