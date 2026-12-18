@@ -132,4 +132,4 @@ CREATE TABLE `users` (
   KEY `idx_users_updated_at` (`updated_at`),
   KEY `idx_users_left_val` (`left_val`),
   KEY `idx_users_right_val` (`right_val`)
-) ENGINE=InnoDB AUTO_INCREMENT=648717797358311117 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=651001591960508109 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -73,6 +73,58 @@ func TestMergeStructTags(t *testing.T) {
 	}
 }
 
+func TestMergePreservesFuncAndMethodComments(t *testing.T) {
+	baseSrc := "package models\n\n" +
+		"type User struct {\n" +
+		"\tId uint64 `json:\"id\"`\n" +
+		"}\n\n" +
+		"func (do User) TableName() string { return \"users\" }\n\n" +
+		"func (do User) GetId() uint64 { return do.Id }\n\n" +
+		"func BaseFunc() {}\n"
+	workSrc := "package models\n\n" +
+		"type User struct {\n" +
+		"\tId uint64 `json:\"id\"`\n" +
+		"}\n\n" +
+		"// TableName 行注释\n" +
+		"func (do User) TableName() string { return \"users\" }\n\n" +
+		"/*\n" +
+		"GetId 块注释\n" +
+		"*/\n" +
+		"func (do User) GetId() uint64 { return do.Id }\n\n" +
+		"// WorkMethod 方法前置注释\n" +
+		"func (do User) WorkMethod() {}\n\n" +
+		"/* BlockFunc 函数前置块注释 */\n" +
+		"func BlockFunc() {}\n\n" +
+		"// BaseFunc 行注释\n" +
+		"func BaseFunc() {}\n"
+
+	dir := t.TempDir()
+	baseFile := filepath.Join(dir, "base.go")
+	workFile := filepath.Join(dir, "work.go")
+	if err := os.WriteFile(baseFile, []byte(baseSrc), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(workFile, []byte(workSrc), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, err := MergeFiles(baseFile, workFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"// TableName 行注释",
+		"GetId 块注释",
+		"// WorkMethod 方法前置注释",
+		"/* BlockFunc 函数前置块注释 */",
+		"// BaseFunc 行注释",
+	} {
+		if !strings.Contains(code, want) {
+			t.Fatalf("merged code does not contain %q:\n%s", want, code)
+		}
+	}
+}
+
 func TestMergeTypesMergesStructTags(t *testing.T) {
 	baseSrc := "package models\n\ntype User struct {\n" +
 		"\tId       uint64    `json:\"id\" gorm:\"column:id;primaryKey;autoIncrement;\"`\n" +

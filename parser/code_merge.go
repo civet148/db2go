@@ -262,11 +262,13 @@ func mergeTypes(base, work *GoFileParseResult) (types []*TypeInfo) {
 			}
 		}
 		for _, method := range wt.Methods {
-			if _, ok := baseMethods[method.GetKey()]; !ok {
-				var bt *TypeInfo
-				if bt, ok = base.Types[k]; ok {
-					bt.InsertMethod(method)
-				}
+			if bm, ok := baseMethods[method.GetKey()]; ok {
+				// 合并已有方法的声明注释，不改变原有方法体合并逻辑
+				mergeLeadingComments(bm, method)
+				continue
+			}
+			if bt, ok := base.Types[k]; ok {
+				bt.InsertMethod(method)
 			}
 		}
 	}
@@ -520,11 +522,58 @@ func mergeFuncs(base, work *GoFileParseResult) []*CodeBlock {
 		codeFuncMap[bf.GetKey()] = bf
 	}
 	for _, wf := range work.Functions {
-		if _, ok := codeFuncMap[wf.GetKey()]; !ok {
-			base.Functions = insertBeforeLast(base.Functions, wf)
+		if bf, ok := codeFuncMap[wf.GetKey()]; ok {
+			// 合并已有函数的声明注释，不改变原有函数合并逻辑
+			mergeLeadingComments(bf, wf)
+			continue
 		}
+		base.Functions = insertBeforeLast(base.Functions, wf)
 	}
 	return base.Functions
+}
+
+// leadingComments 获取代码块中声明行之前的文档注释行
+func leadingComments(cb *CodeBlock) []*CodeLine {
+	if cb == nil {
+		return nil
+	}
+	declIdx := -1
+	for i, line := range cb.Lines {
+		if line == nil {
+			continue
+		}
+		if line.Key != "" {
+			declIdx = i
+			break
+		}
+	}
+	if declIdx <= 0 {
+		return nil
+	}
+	return cb.Lines[:declIdx]
+}
+
+// mergeLeadingComments 用工作区代码块的声明注释替换或补充基础代码块的声明注释
+func mergeLeadingComments(base, work *CodeBlock) {
+	if base == nil || work == nil {
+		return
+	}
+	comments := leadingComments(work)
+	if len(comments) == 0 {
+		return
+	}
+	baseComments := leadingComments(base)
+	merged := make([]*CodeLine, 0, len(comments)+len(base.Lines)-len(baseComments))
+	for _, line := range comments {
+		if line == nil {
+			continue
+		}
+		copied := *line
+		copied.Key = ""
+		merged = append(merged, &copied)
+	}
+	merged = append(merged, base.Lines[len(baseComments):]...)
+	base.Lines = merged
 }
 
 func SaveFileWithFormat(code, output string) (err error) {

@@ -17,12 +17,12 @@ import (
 )
 
 const (
-	Version     = "v3.10.13"
+	Version     = "v3.11.0"
 	ProgramName = "db2go"
 )
 
 var (
-	BuildTime = "2026-10-16"
+	BuildTime = "2026-12-18"
 	GitCommit = "<N/A>"
 )
 

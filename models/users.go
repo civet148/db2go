@@ -1,5 +1,9 @@
 package models
 
+import (
+	"context"
+)
+
 const TableNameUsers = "users"
 
 const (
@@ -39,8 +43,13 @@ type User struct {
 	BaseModel `json:"base_model" db:"-" gorm:"embedded"`
 }
 
+/*
+* @author: lory
+* @description: 获取数据库名称
+ */
 func (do User) DatabaseName() string { return "test" }
 
+// 数据库表名
 func (do User) TableName() string { return TableNameUsers }
 
 func (do User) GetId() uint64 { return do.Id }
@@ -82,3 +91,8 @@ func (do *User) SetDepth(v int64) { do.Depth = v }
 func (do *User) SetParentId(v int64) { do.ParentId = v }
 
 func (do *User) SetRootPath(v []int64) { do.RootPath = v }
+
+// GetUserById 获取用户信息 by id
+func GetUserById(ctx context.Context, id uint64) (*User, error) {
+	return &User{}, nil
+}

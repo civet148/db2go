@@ -724,7 +724,15 @@ func ParseGoFile(filePath string) (*GoFileParseResult, error) {
 
 			// 检查是否有接收者（是否是方法）
 			receiverType := extractReceiverType(d)
-			startL := getLineNum(d.Pos())
+			funcStartL := getLineNum(d.Pos())
+			startL := funcStartL
+			// 将函数/方法上方的文档注释（块注释或行注释）一并纳入解析范围
+			if d.Doc != nil {
+				startL = getLineNum(d.Doc.Pos())
+				if startL > funcStartL {
+					startL = funcStartL
+				}
+			}
 			endL := getLineNum(d.End())
 			var codeLines []*CodeLine
 
@@ -735,7 +743,10 @@ func ParseGoFile(filePath string) (*GoFileParseResult, error) {
 				}
 				raw := fixedLines[i]
 				c, cm := SplitCodeAndComment(raw)
-				key := extractKey(c, "func", "")
+				var key string
+				if i == funcStartL-1 {
+					key = extractKey(c, "func", "")
+				}
 				codeLines = append(codeLines, &CodeLine{
 					Raw:     raw,
 					Code:    c,
@@ -745,7 +756,7 @@ func ParseGoFile(filePath string) (*GoFileParseResult, error) {
 			}
 
 			methodBlock := &CodeBlock{
-				StartLine: startL,
+				StartLine: funcStartL,
 				Lines:     codeLines,
 			}
 
