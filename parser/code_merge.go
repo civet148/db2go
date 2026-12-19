@@ -224,17 +224,20 @@ func mergeTypes(base, work *GoFileParseResult) (types []*TypeInfo) {
 			types = append(types, wt)
 			continue
 		}
-		for _, line := range wt.Lines {
+		for i, line := range wt.Lines {
 			if line.GetKey() == "" || line.IsTypeStart() || line.IsTypeEnd() {
 				continue
 			}
+			leading := fieldLeadingComments(wt.Lines, i)
 			var ok bool
 			var bt *TypeInfo
 			var bl *CodeLine
 			bt, ok = base.Types[k]
 			if bl, ok = baseFields[line.Key]; !ok {
-				bt.InsertField(line)
+				bt.InsertField(appendFieldComments(leading, line)...)
 			} else {
+				// 合并字段上方的声明注释
+				mergeFieldLeadingComments(bt, bl, leading)
 				if isEmptyComment(bl.Comment) && !isEmptyComment(line.Comment) {
 					bl.Comment = line.Comment
 				}
@@ -574,6 +577,73 @@ func mergeLeadingComments(base, work *CodeBlock) {
 	}
 	merged = append(merged, base.Lines[len(baseComments):]...)
 	base.Lines = merged
+}
+
+// fieldLeadingComments 获取结构体字段上方紧邻的注释行（支持行注释和多行块注释）
+func fieldLeadingComments(lines []*CodeLine, fieldIdx int) []*CodeLine {
+	if fieldIdx <= 0 || fieldIdx > len(lines) {
+		return nil
+	}
+	start := fieldIdx
+	for start > 0 {
+		line := lines[start-1]
+		if line == nil || line.Key != "" || line.IsTypeStart() || line.IsTypeEnd() {
+			break
+		}
+		// 空行不属于字段注释
+		if strings.TrimSpace(line.Code) == "" && strings.TrimSpace(line.Comment) == "" {
+			break
+		}
+		start--
+	}
+	return lines[start:fieldIdx]
+}
+
+// copyCommentLines 复制注释行，避免注释行被当作字段声明输出
+func copyCommentLines(lines []*CodeLine) []*CodeLine {
+	if len(lines) == 0 {
+		return nil
+	}
+	copied := make([]*CodeLine, 0, len(lines))
+	for _, line := range lines {
+		if line == nil {
+			continue
+		}
+		c := *line
+		c.Key = ""
+		c.IsStruct = false
+		copied = append(copied, &c)
+	}
+	return copied
+}
+
+// appendFieldComments 返回字段前置注释行与字段行的组合
+func appendFieldComments(comments []*CodeLine, field *CodeLine) []*CodeLine {
+	return append(copyCommentLines(comments), field)
+}
+
+// mergeFieldLeadingComments 用工作区字段上方的注释替换基础字段上方的注释
+func mergeFieldLeadingComments(bt *TypeInfo, field *CodeLine, comments []*CodeLine) {
+	if bt == nil || field == nil || len(comments) == 0 {
+		return
+	}
+	fieldIdx := -1
+	for i, line := range bt.Lines {
+		if line == field {
+			fieldIdx = i
+			break
+		}
+	}
+	if fieldIdx < 0 {
+		return
+	}
+	existing := fieldLeadingComments(bt.Lines, fieldIdx)
+	start := fieldIdx - len(existing)
+	merged := make([]*CodeLine, 0, len(bt.Lines)-len(existing)+len(comments))
+	merged = append(merged, bt.Lines[:start]...)
+	merged = append(merged, copyCommentLines(comments)...)
+	merged = append(merged, bt.Lines[fieldIdx:]...)
+	bt.Lines = merged
 }
 
 func SaveFileWithFormat(code, output string) (err error) {

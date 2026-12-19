@@ -16,7 +16,11 @@ const (
 )
 
 type User struct {
-	Id        uint64        `json:"id" gorm:"column:id;type:bigint unsigned;primaryKey;autoIncrement;not null;"`
+	// 用户ID
+	Id uint64 `json:"id" gorm:"column:id;type:bigint unsigned;primaryKey;autoIncrement;not null;"`
+	/*
+	  用户名
+	*/
 	UserName  string        `json:"user_name" gorm:"column:user_name;type:varchar(32);uniqueIndex:idx_users_user_name,priority:1;null;" sqlca:"nullable"`
 	State     int8          `json:"state" gorm:"column:state;type:tinyint(1);default:0;null;" sqlca:"nullable"`
 	Email     string        `json:"email" gorm:"column:email;type:varchar(64);uniqueIndex:idx_users_email,priority:1;null;" sqlca:"nullable"`

@@ -125,6 +125,68 @@ func TestMergePreservesFuncAndMethodComments(t *testing.T) {
 	}
 }
 
+func TestMergePreservesStructFieldComments(t *testing.T) {
+	baseSrc := "package models\n\n" +
+		"type User struct {\n" +
+		"\tId    uint64 `json:\"id\"`\n" +
+		"\t// 基础邮箱注释\n" +
+		"\tEmail string `json:\"email\"`\n" +
+		"\tName  string `json:\"name\"`\n" +
+		"}\n\n" +
+		"type Other struct {\n" +
+		"\t// 基础Id注释\n" +
+		"\tId uint64 `json:\"id\"`\n" +
+		"}\n"
+	workSrc := "package models\n\n" +
+		"type User struct {\n" +
+		"\tId uint64 `json:\"id\"`\n" +
+		"\t// 工作区邮箱注释\n" +
+		"\tEmail string `json:\"email\"`\n" +
+		"\t/*\n" +
+		"\t* 工作区名称块注释\n" +
+		"\t*/\n" +
+		"\tName string `json:\"name\"`\n" +
+		"\t// 新增年龄注释\n" +
+		"\tAge int `json:\"age\"`\n" +
+		"\t// 行尾注释字段\n" +
+		"\t// 新增地址注释\n" +
+		"\tAddress string `json:\"address\"`\n" +
+		"}\n\n" +
+		"type Other struct {\n" +
+		"\tId uint64 `json:\"id\"`\n" +
+		"}\n"
+
+	dir := t.TempDir()
+	baseFile := filepath.Join(dir, "base.go")
+	workFile := filepath.Join(dir, "work.go")
+	if err := os.WriteFile(baseFile, []byte(baseSrc), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(workFile, []byte(workSrc), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	code, err := MergeFiles(baseFile, workFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"// 工作区邮箱注释",
+		"工作区名称块注释",
+		"// 新增年龄注释",
+		"// 行尾注释字段",
+		"// 新增地址注释",
+		"// 基础Id注释",
+	} {
+		if !strings.Contains(code, want) {
+			t.Fatalf("merged code does not contain %q:\n%s", want, code)
+		}
+	}
+	if strings.Contains(code, "基础邮箱注释") {
+		t.Fatalf("merged code should replace base field comment with work comment:\n%s", code)
+	}
+}
+
 func TestMergeTypesMergesStructTags(t *testing.T) {
 	baseSrc := "package models\n\ntype User struct {\n" +
 		"\tId       uint64    `json:\"id\" gorm:\"column:id;primaryKey;autoIncrement;\"`\n" +

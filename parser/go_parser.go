@@ -231,8 +231,8 @@ type TypeInfo struct {
 	Methods   []*CodeBlock // 该类型的方法列表
 }
 
-func (ti *TypeInfo) InsertField(field *CodeLine) {
-	ti.Lines = insertBeforeLast(ti.Lines, field)
+func (ti *TypeInfo) InsertField(fields ...*CodeLine) {
+	ti.Lines = insertBeforeLast(ti.Lines, fields...)
 }
 
 func (ti *TypeInfo) InsertMethod(method *CodeBlock) {
