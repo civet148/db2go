@@ -1,6 +1,8 @@
 package models
 
-import "time"
+import (
+	"time"
+)
 
 const TableNameUserProfiles = "user_profiles"
 
@@ -22,11 +24,18 @@ type UserProfile struct {
 	Address   string    `json:"address" gorm:"column:address;type:varchar(128);null;" sqlca:"nullable"`
 }
 
-func (do UserProfile) DatabaseName() string    { return "test" }
-func (do UserProfile) TableName() string       { return TableNameUserProfiles }
-func (do UserProfile) GetId() uint64           { return do.Id }
+func (do UserProfile) DatabaseName() string { return "test" }
+
+func (do UserProfile) TableName() string { return TableNameUserProfiles }
+
+func (do UserProfile) GetId() uint64 { return do.Id }
+
 func (do UserProfile) GetCreatedAt() time.Time { return do.CreatedAt }
+
 func (do UserProfile) GetUpdatedAt() time.Time { return do.UpdatedAt }
-func (do UserProfile) GetUserId() uint64       { return do.UserId }
-func (do UserProfile) GetAvatar() string       { return do.Avatar }
-func (do UserProfile) GetAddress() string      { return do.Address }
+
+func (do UserProfile) GetUserId() uint64 { return do.UserId }
+
+func (do UserProfile) GetAvatar() string { return do.Avatar }
+
+func (do UserProfile) GetAddress() string { return do.Address }

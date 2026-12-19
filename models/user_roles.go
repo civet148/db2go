@@ -1,6 +1,8 @@
 package models
 
-import "time"
+import (
+	"time"
+)
 
 const TableNameUserRoles = "user_roles"
 
@@ -18,9 +20,14 @@ type UserRole struct {
 	UpdatedAt time.Time `json:"updated_at" gorm:"column:updated_at;type:timestamp;autoUpdateTime;index:idx_user_roles_updated_at,priority:1;default:CURRENT_TIMESTAMP;not null;" sqlca:"readonly"`
 }
 
-func (do UserRole) DatabaseName() string    { return "test" }
-func (do UserRole) TableName() string       { return TableNameUserRoles }
-func (do UserRole) GetUserId() uint64       { return do.UserId }
-func (do UserRole) GetRoleId() uint64       { return do.RoleId }
+func (do UserRole) DatabaseName() string { return "test" }
+
+func (do UserRole) TableName() string { return TableNameUserRoles }
+
+func (do UserRole) GetUserId() uint64 { return do.UserId }
+
+func (do UserRole) GetRoleId() uint64 { return do.RoleId }
+
 func (do UserRole) GetCreatedAt() time.Time { return do.CreatedAt }
+
 func (do UserRole) GetUpdatedAt() time.Time { return do.UpdatedAt }

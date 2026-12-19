@@ -1,8 +1,9 @@
 package models
 
-import "time"
-
-import "github.com/civet148/sqlca/v3"
+import (
+	"github.com/civet148/sqlca/v3"
+	"time"
+)
 
 const TableNameInventoryOut = "inventory_out"
 
@@ -44,21 +45,38 @@ type InventoryOut struct {
 	UpdateName string        `json:"update_name" gorm:"column:update_name;type:varchar(64);null;" sqlca:"nullable"`
 }
 
-func (do InventoryOut) DatabaseName() string       { return "test" }
-func (do InventoryOut) TableName() string          { return TableNameInventoryOut }
-func (do InventoryOut) GetId() uint64              { return do.Id }
-func (do InventoryOut) GetCreatedAt() time.Time    { return do.CreatedAt }
-func (do InventoryOut) GetUpdatedAt() time.Time    { return do.UpdatedAt }
-func (do InventoryOut) GetIsDeleted() int8         { return do.IsDeleted }
-func (do InventoryOut) GetDeleteTime() *time.Time  { return do.DeleteTime }
-func (do InventoryOut) GetProductId() uint64       { return do.ProductId }
-func (do InventoryOut) GetOrderNo() string         { return do.OrderNo }
-func (do InventoryOut) GetUserId() uint64          { return do.UserId }
-func (do InventoryOut) GetUserName() string        { return do.UserName }
+func (do InventoryOut) DatabaseName() string { return "test" }
+
+func (do InventoryOut) TableName() string { return TableNameInventoryOut }
+
+func (do InventoryOut) GetId() uint64 { return do.Id }
+
+func (do InventoryOut) GetCreatedAt() time.Time { return do.CreatedAt }
+
+func (do InventoryOut) GetUpdatedAt() time.Time { return do.UpdatedAt }
+
+func (do InventoryOut) GetIsDeleted() int8 { return do.IsDeleted }
+
+func (do InventoryOut) GetDeleteTime() *time.Time { return do.DeleteTime }
+
+func (do InventoryOut) GetProductId() uint64 { return do.ProductId }
+
+func (do InventoryOut) GetOrderNo() string { return do.OrderNo }
+
+func (do InventoryOut) GetUserId() uint64 { return do.UserId }
+
+func (do InventoryOut) GetUserName() string { return do.UserName }
+
 func (do InventoryOut) GetQuantity() sqlca.Decimal { return do.Quantity }
-func (do InventoryOut) GetWeight() sqlca.Decimal   { return do.Weight }
-func (do InventoryOut) GetRemark() string          { return do.Remark }
-func (do InventoryOut) GetCreateId() uint64        { return do.CreateId }
-func (do InventoryOut) GetCreateName() string      { return do.CreateName }
-func (do InventoryOut) GetUpdateId() uint64        { return do.UpdateId }
-func (do InventoryOut) GetUpdateName() string      { return do.UpdateName }
+
+func (do InventoryOut) GetWeight() sqlca.Decimal { return do.Weight }
+
+func (do InventoryOut) GetRemark() string { return do.Remark }
+
+func (do InventoryOut) GetCreateId() uint64 { return do.CreateId }
+
+func (do InventoryOut) GetCreateName() string { return do.CreateName }
+
+func (do InventoryOut) GetUpdateId() uint64 { return do.UpdateId }
+
+func (do InventoryOut) GetUpdateName() string { return do.UpdateName }

@@ -28,15 +28,26 @@ type User struct {
 	RootPath  any           `json:"root_path" gorm:"column:root_path;type:json;serializer:json;null;" sqlca:"nullable"`
 }
 
-func (do User) DatabaseName() string        { return "test" }
-func (do User) TableName() string           { return TableNameUsers }
-func (do User) GetId() uint64               { return do.Id }
-func (do User) GetUserName() string         { return do.UserName }
-func (do User) GetState() int8              { return do.State }
-func (do User) GetEmail() string            { return do.Email }
+func (do User) DatabaseName() string { return "test" }
+
+func (do User) TableName() string { return TableNameUsers }
+
+func (do User) GetId() uint64 { return do.Id }
+
+func (do User) GetUserName() string { return do.UserName }
+
+func (do User) GetState() int8 { return do.State }
+
+func (do User) GetEmail() string { return do.Email }
+
 func (do User) GetExtraData() UserExtraData { return do.ExtraData }
-func (do User) GetLeftVal() int64           { return do.LeftVal }
-func (do User) GetRightVal() int64          { return do.RightVal }
-func (do User) GetDepth() int64             { return do.Depth }
-func (do User) GetParentId() int64          { return do.ParentId }
-func (do User) GetRootPath() any            { return do.RootPath }
+
+func (do User) GetLeftVal() int64 { return do.LeftVal }
+
+func (do User) GetRightVal() int64 { return do.RightVal }
+
+func (do User) GetDepth() int64 { return do.Depth }
+
+func (do User) GetParentId() int64 { return do.ParentId }
+
+func (do User) GetRootPath() any { return do.RootPath }
