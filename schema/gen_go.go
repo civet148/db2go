@@ -170,36 +170,39 @@ func buildColumnTags(cmd *CmdFlags, table *TableSchema, col TableColumn) string 
 		if t == "bson" && tv == "id" {
 			tv = "_id"
 		} else if t == "gorm" {
-			if col.IsPrimaryKey() {
-				tv = fmt.Sprintf("column:%s;primaryKey;autoIncrement;", tv)
-			} else {
-				if col.IsCreateTime() {
-					tv = fmt.Sprintf("column:%s;type:%s;autoCreateTime;", tv, col.ColumnType)
-				} else if col.IsUpdateTime() {
-					tv = fmt.Sprintf("column:%s;type:%s;autoUpdateTime;", tv, col.ColumnType)
-				} else {
-					tv = fmt.Sprintf("column:%s;type:%s;", tv, col.ColumnType)
-					if col.IsJsonType() {
-						tv += "serializer:json;"
-					}
-				}
-				index, ok := table.GetGormIndexes(col.Name)
-				if ok {
-					tv += fmt.Sprintf("%s;", index)
-				}
-				if col.ColumnDefault != "" {
-					tv += fmt.Sprintf("default:%s;", col.ColumnDefault)
-				}
-				if col.IsNullable == "YES" {
-					tv += "null;"
-				} else {
-					tv += "not null;"
-				}
-
-				if col.Comment != "" {
-					tv += fmt.Sprintf("comment:%s;", handleColumnComment(col.Comment))
-				}
+			parts := []string{fmt.Sprintf("column:%s", tv)}
+			if strings.TrimSpace(col.ColumnType) != "" {
+				parts = append(parts, fmt.Sprintf("type:%s", col.ColumnType))
 			}
+			if col.IsPrimaryKey() {
+				parts = append(parts, "primaryKey")
+			}
+			if col.IsAutoIncrement() {
+				parts = append(parts, "autoIncrement")
+			}
+			if col.IsCreateTime() {
+				parts = append(parts, "autoCreateTime")
+			} else if col.IsUpdateTime() {
+				parts = append(parts, "autoUpdateTime")
+			}
+			if col.IsJsonType() {
+				parts = append(parts, "serializer:json")
+			}
+			if index, ok := table.getGormIndexes(col.Name, false); ok {
+				parts = append(parts, index)
+			}
+			if defaultValue := NormalizeGormDefaultValue(col.ColumnDefault); defaultValue != "" {
+				parts = append(parts, fmt.Sprintf("default:%s", defaultValue))
+			}
+			if col.IsNullable == "YES" {
+				parts = append(parts, "null")
+			} else {
+				parts = append(parts, "not null")
+			}
+			if col.Comment != "" {
+				parts = append(parts, fmt.Sprintf("comment:%s", handleColumnComment(col.Comment)))
+			}
+			tv = strings.Join(parts, ";") + ";"
 		}
 		tagValues = append(tagValues, fmt.Sprintf(`%v:"%v"`, t, tv))
 	}

@@ -39,7 +39,7 @@ func (m *ExporterPostgres) ExportProto() (err error) {
 
 func (m *ExporterPostgres) QueryTableSchemas() ([]*schema.TableSchema, error) {
 	var strQuery string
-	var tables []string
+	var tableNames []string
 	cmd := m.GetCmd()
 	if cmd.Database == "" {
 		return nil, fmt.Errorf("no database selected")
@@ -48,7 +48,14 @@ func (m *ExporterPostgres) QueryTableSchemas() ([]*schema.TableSchema, error) {
 	if len(cmd.Tables) == 0 {
 		var rows int64
 		var err error
-		strQuery = `SELECT relname AS table_name FROM pg_class C WHERE relkind = 'r' AND relname NOT LIKE 'pg_%%' AND relname NOT LIKE 'sql_%%' ORDER BY relname`
+		strQuery = `SELECT c.relname AS table_name
+			FROM pg_class c
+			JOIN pg_namespace n ON n.oid = c.relnamespace
+			WHERE c.relkind IN ('r', 'p')
+			  AND n.nspname = current_schema()
+			  AND LEFT(c.relname, 3) <> 'pg_'
+			  AND LEFT(c.relname, 4) <> 'sql_'
+			ORDER BY c.relname`
 		if rows, err = db.Model(&cmd.Tables).QueryRaw(strQuery); err != nil {
 			log.Errorf(err.Error())
 			return nil, err
@@ -59,17 +66,37 @@ func (m *ExporterPostgres) QueryTableSchemas() ([]*schema.TableSchema, error) {
 	}
 
 	for _, v := range cmd.Tables {
-		if v[0] == '-' {
+		if v == "" || v[0] == '-' {
 			continue
 		}
-		tables = append(tables, fmt.Sprintf("'%v'", v))
+		tableNames = append(tableNames, v)
+	}
+	if len(tableNames) == 0 {
+		return nil, fmt.Errorf("no table selected in database [%v]", cmd.Database)
 	}
 
-	strQuery = fmt.Sprintf(
-		`SELECT '%v' as table_schema, relname AS table_name, CAST ( obj_description ( relfilenode, 'pg_class' ) AS VARCHAR ) AS table_comment
-                 FROM pg_class C WHERE relkind = 'r' AND relname in (%v) ORDER BY relname`, cmd.Database, strings.Join(tables, ","))
+	placeholders := make([]string, len(tableNames))
+	args := make([]interface{}, 0, len(tableNames)+1)
+	args = append(args, cmd.Database)
+	for i, name := range tableNames {
+		placeholders[i] = "'%s'"
+		args = append(args, name)
+	}
+
+	strQuery = `SELECT '%s' AS table_schema,
+			n.nspname AS schema_name,
+			c.relname AS table_name,
+			CAST(COALESCE(obj_description(c.oid, 'pg_class'), '') AS VARCHAR) AS table_comment
+		FROM pg_class c
+		JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE c.relkind IN ('r', 'p')
+		  AND n.nspname = current_schema()
+		  AND LEFT(c.relname, 3) <> 'pg_'
+		  AND LEFT(c.relname, 4) <> 'sql_'
+		  AND c.relname IN (` + strings.Join(placeholders, ",") + `)
+		ORDER BY c.relname`
 	var schemas []*schema.TableSchema
-	_, err := db.Model(&schemas).QueryRaw(strQuery)
+	_, err := db.Model(&schemas).QueryRaw(strQuery, args...)
 	if err != nil {
 		log.Errorf("%s", err)
 		return nil, err
@@ -79,10 +106,33 @@ func (m *ExporterPostgres) QueryTableSchemas() ([]*schema.TableSchema, error) {
 
 func (m *ExporterPostgres) QueryTableColumns(table *schema.TableSchema) (err error) {
 	db := m.Cmd.Engine
-	_, err = db.Model(&table.Columns).QueryRaw(`SELECT C.relname as table_name, A.attname AS column_name, format_type(A.atttypid,A.atttypmod) AS data_type,
-	col_description ( A.attrelid, A.attnum ) AS column_comment FROM pg_class AS C, pg_attribute AS A WHERE	C.relname = '%v' AND A.attrelid = C.oid	AND A.attnum > 0 
-    AND format_type(A.atttypid,A.atttypmod) != '-'
-    ORDER BY C.relname,A.attnum`, table.TableName)
+	schemaName := getSchemaName(table)
+	_, err = db.Model(&table.Columns).QueryRaw(`SELECT c.relname AS table_name,
+		a.attname AS column_name,
+		format_type(a.atttypid, a.atttypmod) AS data_type,
+		format_type(a.atttypid, a.atttypmod) AS column_type,
+		COALESCE(pg_get_expr(d.adbin, d.adrelid), '') AS column_default,
+		CASE WHEN EXISTS (
+			SELECT 1 FROM pg_constraint con
+			WHERE con.conrelid = c.oid
+			  AND con.contype = 'p'
+			  AND a.attnum = ANY(con.conkey)
+		) THEN 'PRI' ELSE '' END AS column_key,
+		CASE WHEN a.attidentity IN ('a', 'd')
+		          OR COALESCE(pg_get_expr(d.adbin, d.adrelid), '') LIKE 'nextval(%%'
+		    THEN 'auto_increment' ELSE '' END AS extra,
+		COALESCE(col_description(a.attrelid, a.attnum), '') AS column_comment,
+		CASE WHEN a.attnotnull THEN 'NO' ELSE 'YES' END AS is_nullable
+	FROM pg_class c
+	JOIN pg_namespace n ON n.oid = c.relnamespace
+	JOIN pg_attribute a ON a.attrelid = c.oid
+	LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+	WHERE n.nspname = COALESCE(NULLIF('%s', ''), current_schema())
+	  AND c.relname = '%s'
+	  AND c.relkind IN ('r', 'p')
+	  AND a.attnum > 0
+	  AND NOT a.attisdropped
+	ORDER BY a.attnum`, schemaName, table.TableName)
 
 	if err != nil {
 		log.Error(err.Error())
@@ -94,24 +144,39 @@ func (m *ExporterPostgres) QueryTableColumns(table *schema.TableSchema) (err err
 
 func (m *ExporterPostgres) QueryTableIndexes(table *schema.TableSchema) (err error) {
 	db := m.Cmd.Engine
+	schemaName := getSchemaName(table)
+	// 仅导出 GORM index/uniqueIndex 标签可完整表达的有效 btree 索引：
+	// 跳过部分索引、表达式索引和非 btree 索引，INCLUDE 列通过 indnkeyatts 排除。
 	_, err = db.Model(&table.Indexes).QueryRaw(`SELECT
-	n.nspname AS db_name,
-	t.relname AS table_name,
-	i.relname AS index_name,
-	a.attname AS column_name,
-	row_number() OVER (PARTITION BY i.relname ORDER BY array_position(ix.indkey, a.attnum)) AS seq_in_index,
-	am.amname AS index_type,
-	NOT ix.indisunique AS non_unique,
-	obj_description(i.oid, 'pg_class') AS index_comment
-FROM pg_index ix
-JOIN pg_class t ON t.oid = ix.indrelid
-JOIN pg_class i ON i.oid = ix.indexrelid
-JOIN pg_namespace n ON n.oid = t.relnamespace
-JOIN pg_am am ON i.relam = am.oid
-CROSS JOIN LATERAL unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord)
-JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum AND a.attnum > 0
-WHERE n.nspname = '%s' AND t.relname = '%s' AND NOT ix.indisprimary  
-ORDER BY index_name, k.ord;`, table.SchemeName, table.TableName)
+		n.nspname AS db_name,
+		t.relname AS table_name,
+		i.relname AS index_name,
+		a.attname AS column_name,
+		k.ord AS seq_in_index,
+		am.amname AS index_type,
+		NOT ix.indisunique AS non_unique,
+		COALESCE(obj_description(i.oid, 'pg_class'), '') AS index_comment,
+		ix.indisprimary AS is_primary
+	FROM pg_index ix
+	JOIN pg_class t ON t.oid = ix.indrelid
+	JOIN pg_class i ON i.oid = ix.indexrelid
+	JOIN pg_namespace n ON n.oid = t.relnamespace
+	JOIN pg_am am ON i.relam = am.oid
+	CROSS JOIN LATERAL unnest(ix.indkey) WITH ORDINALITY AS k(attnum, ord)
+	JOIN pg_attribute a ON a.attrelid = t.oid
+		AND a.attnum = k.attnum
+		AND a.attnum > 0
+		AND NOT a.attisdropped
+	WHERE n.nspname = COALESCE(NULLIF('%s', ''), current_schema())
+	  AND t.relname = '%s'
+	  AND am.amname = 'btree'
+	  AND ix.indisvalid
+	  AND ix.indpred IS NULL
+	  AND k.ord <= ix.indnkeyatts
+	  AND NOT EXISTS (
+	      SELECT 1 FROM unnest(ix.indkey) AS e(attnum) WHERE e.attnum = 0
+	  )
+	ORDER BY index_name, k.ord`, schemaName, table.TableName)
 	if err != nil {
 		log.Error(err.Error())
 		return
@@ -125,4 +190,8 @@ func (m *ExporterPostgres) QueryCreateDatabaseDDL() (*schema.CreateDatabaseDDL, 
 
 func (m *ExporterPostgres) QueryTableCreateSQL(table *schema.TableSchema) error {
 	return nil
+}
+
+func getSchemaName(table *schema.TableSchema) string {
+	return table.SchemaName
 }

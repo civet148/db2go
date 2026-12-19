@@ -16,10 +16,12 @@ type TableIndex struct {
 	IndexType    string `json:"index_type" db:"index_type"`
 	NonUnique    bool   `json:"non_unique" db:"non_unique"`
 	IndexComment string `json:"index_comment" db:"index_comment"`
+	IsPrimary    bool   `json:"is_primary" db:"is_primary"`
 }
 
 type TableSchema struct {
 	SchemeName         string          `json:"table_schema" db:"table_schema"`   //database name
+	SchemaName         string          `json:"schema_name" db:"schema_name"`     //postgres/openGauss schema name
 	TableName          string          `json:"table_name" db:"table_name"`       //table name
 	TableEngine        string          `json:"engine" db:"engine"`               //database engine
 	TableComment       string          `json:"table_comment" db:"table_comment"` //comment of table schema
@@ -37,21 +39,29 @@ type TableSchema struct {
 }
 
 func (t TableSchema) GetGormIndexes(column string) (index string, ok bool) {
+	return t.getGormIndexes(column, true)
+}
+
+// getGormIndexes 生成 gorm 索引标签；includePrimary 为 false 时跳过主键索引，
+// 由列自身的 primaryKey 标签表示（避免重复生成 primarykey）
+func (t TableSchema) getGormIndexes(column string, includePrimary bool) (index string, ok bool) {
 	var colIndexes []string
 	for _, idx := range t.Indexes {
-		if idx.ColumnName == column {
-			var strGormIndex string
-			if idx.NonUnique {
-				strGormIndex = fmt.Sprintf("index:%s,priority:%d", idx.IndexName, idx.SeqInIndex)
-			} else {
-				if idx.IndexName != "PRIMARY" {
-					strGormIndex = fmt.Sprintf("uniqueIndex:%s,priority:%d", idx.IndexName, idx.SeqInIndex)
-				} else {
-					strGormIndex = fmt.Sprintf("primarykey")
-				}
-			}
-			colIndexes = append(colIndexes, strGormIndex)
+		if idx.ColumnName != column {
+			continue
 		}
+		var strGormIndex string
+		if idx.IsPrimary || strings.EqualFold(idx.IndexName, "PRIMARY") {
+			if !includePrimary {
+				continue
+			}
+			strGormIndex = "primarykey"
+		} else if idx.NonUnique {
+			strGormIndex = fmt.Sprintf("index:%s,priority:%d", idx.IndexName, idx.SeqInIndex)
+		} else {
+			strGormIndex = fmt.Sprintf("uniqueIndex:%s,priority:%d", idx.IndexName, idx.SeqInIndex)
+		}
+		colIndexes = append(colIndexes, strGormIndex)
 	}
 	return strings.Join(colIndexes, ";"), len(colIndexes) > 0
 }
@@ -101,11 +111,17 @@ type TableColumn struct {
 //
 //	bool: 如果列是主键则返回true，否则返回false
 func (c TableColumn) IsPrimaryKey() bool {
-	var colName = strings.ToLower(c.Name)
-	if c.ColumnKey == "PRI" && (colName == "id" || colName == "uid" || colName == "uuid") {
+	return strings.EqualFold(strings.TrimSpace(c.ColumnKey), "PRI")
+}
+
+// IsAutoIncrement 判断列是否自增（MySQL auto_increment / PostgreSQL serial/identity）
+func (c TableColumn) IsAutoIncrement() bool {
+	extra := strings.ToLower(c.Extra)
+	if strings.Contains(extra, "auto_increment") || strings.Contains(extra, "identity") {
 		return true
 	}
-	return false
+	defaultVal := strings.ToLower(strings.TrimSpace(c.ColumnDefault))
+	return strings.HasPrefix(defaultVal, "nextval(")
 }
 
 func (c TableColumn) IsCreateTime() bool {
@@ -124,10 +140,12 @@ func (c TableColumn) IsDeleteTime() bool {
 }
 
 func (c TableColumn) IsJsonType() bool {
-	if c.ColumnType == "json" {
+	colType := strings.ToLower(strings.TrimSpace(c.ColumnType))
+	if colType == "json" || colType == "jsonb" {
 		return true
 	}
-	return false
+	dataType := strings.ToLower(strings.TrimSpace(c.DataType))
+	return dataType == "json" || dataType == "jsonb"
 }
 
 type Exporter interface {

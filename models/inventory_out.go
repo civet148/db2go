@@ -27,7 +27,7 @@ const (
 )
 
 type InventoryOut struct {
-	Id         uint64        `json:"id" gorm:"column:id;primaryKey;autoIncrement;"`
+	Id         uint64        `json:"id" gorm:"column:id;type:bigint unsigned;primaryKey;autoIncrement;not null;"`
 	CreatedAt  time.Time     `json:"created_at" gorm:"column:created_at;type:timestamp;autoCreateTime;index:idx_inventory_out_created_at,priority:1;default:CURRENT_TIMESTAMP;not null;" sqlca:"readonly"`
 	UpdatedAt  time.Time     `json:"updated_at" gorm:"column:updated_at;type:timestamp;autoUpdateTime;index:idx_inventory_out_updated_at,priority:1;default:CURRENT_TIMESTAMP;not null;" sqlca:"readonly"`
 	IsDeleted  int8          `json:"is_deleted" gorm:"column:is_deleted;type:tinyint(1);default:0;null;" sqlca:"nullable"`

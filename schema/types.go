@@ -146,7 +146,7 @@ var db2goTypes = map[string]string{
 	DB_COLUMN_TYPE_BINARY:     "string",
 	DB_COLUMN_TYPE_VARBINARY:  "string",
 	DB_COLUMN_TYPE_JSON:       "any",
-	DB_COLUMN_TYPE_JSONB:      "string",
+	DB_COLUMN_TYPE_JSONB:      "any",
 	DB_COLUMN_TYPE_POINT:      "sqlca.Point", //暂定
 	DB_COLUMN_TYPE_POLYGON:    "string",      //暂定
 }
@@ -373,10 +373,18 @@ func (c *CmdFlags) ParseSpecTypes(strSpecType string) {
 
 func ConvertPostgresColumnType(table *TableSchema) (err error) {
 
-	for i, v := range table.Columns {
-		if _, ok := db2goTypes[v.DataType]; !ok {
-			convertPostgresType(&table.Columns[i])
-			log.Infof("postgres column [%v] data type [%v] converted to [%v]", v.Name, v.DataType, table.Columns[i].DataType)
+	for i := range table.Columns {
+		if table.Columns[i].ColumnType == "" {
+			table.Columns[i].ColumnType = table.Columns[i].DataType
+		}
+		rawDataType := table.Columns[i].DataType
+		familiarType := normalizePostgresDataType(rawDataType)
+		if _, ok := db2goTypes[familiarType]; !ok {
+			familiarType = DB_COLUMN_TYPE_TEXT
+		}
+		if familiarType != rawDataType {
+			table.Columns[i].DataType = familiarType
+			log.Infof("postgres column [%v] data type [%v] converted to [%v]", table.Columns[i].Name, rawDataType, familiarType)
 		}
 	}
 
@@ -387,8 +395,54 @@ func ConvertMssqlColumnType(table *TableSchema) (err error) {
 	return
 }
 
-func convertPostgresType(column *TableColumn) {
-	column.DataType = getFamiliarType(column.DataType)
+// normalizePostgresDataType 将 PostgreSQL format_type 的输出规范化为 db2goTypes 中的基础类型键
+func normalizePostgresDataType(strDataType string) string {
+	raw := strings.TrimSpace(strings.ToLower(strDataType))
+	if raw == "" {
+		return DB_COLUMN_TYPE_TEXT
+	}
+	// 数组类型暂不支持，回退为 string
+	if strings.HasSuffix(raw, "[]") {
+		return DB_COLUMN_TYPE_TEXT
+	}
+
+	switch {
+	case strings.HasPrefix(raw, "timestamp"):
+		return DB_COLUMN_TYPE_TIMESTAMP
+	case strings.HasPrefix(raw, "time"):
+		return DB_COLUMN_TYPE_TIME
+	case strings.HasPrefix(raw, "character varying"), strings.HasPrefix(raw, "varchar"):
+		return DB_COLUMN_TYPE_VARCHAR
+	case strings.HasPrefix(raw, "character"), strings.HasPrefix(raw, "char"), strings.HasPrefix(raw, "bpchar"):
+		return DB_COLUMN_TYPE_CHAR
+	case strings.HasPrefix(raw, "double precision"):
+		return DB_COLUMN_TYPE_DOUBLE
+	case strings.HasPrefix(raw, "numeric"), strings.HasPrefix(raw, "decimal"), strings.HasPrefix(raw, "money"):
+		return DB_COLUMN_TYPE_DECIMAL
+	case raw == "boolean" || raw == "bool":
+		return DB_COLUMN_TYPE_BOOLEAN
+	case raw == "integer" || raw == "int" || raw == "int4" || raw == "serial" || raw == "serial4":
+		return DB_COLUMN_TYPE_INTEGER
+	case raw == "bigint" || raw == "int8" || raw == "bigserial" || raw == "serial8":
+		return DB_COLUMN_TYPE_BIGINT
+	case raw == "smallint" || raw == "int2" || raw == "smallserial" || raw == "serial2":
+		return DB_COLUMN_TYPE_SMALLINT
+	case raw == "real" || raw == "float4":
+		return DB_COLUMN_TYPE_REAL
+	case raw == "double" || raw == "float8":
+		return DB_COLUMN_TYPE_DOUBLE
+	case raw == "json":
+		return DB_COLUMN_TYPE_JSON
+	case raw == "jsonb":
+		return DB_COLUMN_TYPE_JSONB
+	case raw == "text":
+		return DB_COLUMN_TYPE_TEXT
+	case raw == "date":
+		return DB_COLUMN_TYPE_DATE
+	case raw == "bit" || strings.HasPrefix(raw, "bit varying"), strings.HasPrefix(raw, "bit("):
+		return DB_COLUMN_TYPE_BIT
+	}
+	return getFamiliarType(raw)
 }
 
 func getFamiliarType(strDataType string) (strType string) {

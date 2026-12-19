@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	Version     = "v3.11.0"
+	Version     = "v3.12.0"
 	ProgramName = "db2go"
 )
 

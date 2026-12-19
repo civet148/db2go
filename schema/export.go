@@ -74,10 +74,10 @@ func ExportGoSchema(provider SchemaProvider) error {
 				log.Warnf("query DDL for export error [%s]", err.Error())
 			}
 		}
-		if ddl != nil {
-			if err = ExportToSqlFile(cmd, ddl, schemas); err != nil {
-				log.Warnf("export to file [%s] error [%s]", cmd.ExportDDL, err.Error())
-			}
+		if ddl == nil || strings.TrimSpace(ddl.CreateSQL) == "" {
+			log.Warnf("scheme [%s] does not support database DDL export, skip file [%s]", cmd.Scheme, cmd.ExportDDL)
+		} else if err = ExportToSqlFile(cmd, ddl, schemas); err != nil {
+			log.Warnf("export to file [%s] error [%s]", cmd.ExportDDL, err.Error())
 		}
 	}
 	return nil

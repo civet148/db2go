@@ -28,7 +28,7 @@ const (
 type UserState int
 
 type User struct {
-	Id        uint64        `json:"id" gorm:"column:id;primaryKey;autoIncrement;"`
+	Id        uint64        `json:"id" gorm:"column:id;type:bigint unsigned;primaryKey;autoIncrement;not null;"`
 	UserName  string        `json:"user_name" gorm:"column:user_name;type:varchar(32);uniqueIndex:idx_users_user_name,priority:1;null;" sqlca:"nullable"`
 	State     UserState     `json:"state" gorm:"column:state;type:tinyint(1);default:0;null;" sqlca:"nullable"`
 	Email     string        `json:"email" gorm:"column:email;type:varchar(64);uniqueIndex:idx_users_email,priority:1;null;" sqlca:"nullable"`

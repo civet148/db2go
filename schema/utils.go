@@ -308,6 +308,91 @@ func handleColumnComment(comment string) string {
 	return comment
 }
 
+// NormalizeGormDefaultValue 规范化 gorm default 标签值
+// 主要处理 PostgreSQL pg_get_expr 返回的带类型转换的默认值，例如：
+//
+//	'0'::integer              -> 0
+//	'active'::character varying -> active
+//	nextval('users_id_seq'::regclass) -> "" (自增由 autoIncrement 表示)
+//	NULL::character varying   -> ""
+//
+// MySQL 的默认值（如 0、0.000、CURRENT_TIMESTAMP）保持原样。
+func NormalizeGormDefaultValue(strDefault string) string {
+	s := strings.TrimSpace(strDefault)
+	if s == "" {
+		return ""
+	}
+	s = ReplaceCRLF(s)
+	if s == "" {
+		return ""
+	}
+
+	lower := strings.ToLower(s)
+	if strings.HasPrefix(lower, "nextval(") {
+		return ""
+	}
+
+	// PostgreSQL 字符串字面量默认值，可能带有类型转换: 'value'::type
+	if strings.HasPrefix(s, "'") {
+		var b strings.Builder
+		i := 1
+		closed := false
+		for i < len(s) {
+			if s[i] == '\'' {
+				if i+1 < len(s) && s[i+1] == '\'' {
+					b.WriteByte('\'')
+					i += 2
+					continue
+				}
+				closed = true
+				i++
+				break
+			}
+			b.WriteByte(s[i])
+			i++
+		}
+		if closed {
+			rest := strings.TrimSpace(s[i:])
+			if rest == "" || strings.HasPrefix(rest, "::") {
+				return sanitizeGormDefaultValue(b.String())
+			}
+		}
+	}
+
+	// 未识别的 PostgreSQL 类型转换表达式不写入 gorm 标签，避免生成非法默认值
+	if strings.Contains(s, "::") {
+		return ""
+	}
+
+	// 去掉简单外层括号，如 (0)
+	if len(s) >= 2 && s[0] == '(' && s[len(s)-1] == ')' {
+		inner := strings.TrimSpace(s[1 : len(s)-1])
+		if !strings.ContainsAny(inner, "()") {
+			s = inner
+		}
+	}
+
+	if strings.EqualFold(s, "NULL") {
+		return ""
+	}
+	if strings.HasPrefix(strings.ToLower(s), "nextval(") {
+		return ""
+	}
+	return sanitizeGormDefaultValue(s)
+}
+
+func sanitizeGormDefaultValue(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" || strings.EqualFold(v, "NULL") {
+		return ""
+	}
+	// 这些字符会破坏 Go struct tag 或 gorm tag 的分隔语义
+	if strings.ContainsAny(v, ";`\"\\") {
+		return ""
+	}
+	return v
+}
+
 // 特殊复数→单数映射（覆盖所有不规则/特殊情况）
 var pluralToSingular = map[string]string{
 	"boxes":      "box",
