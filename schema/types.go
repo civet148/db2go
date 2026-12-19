@@ -458,6 +458,7 @@ func getFamiliarType(strDataType string) (strType string) {
 }
 
 type CreateDatabaseDDL struct {
-	Database  string `db:"Database"`
-	CreateSQL string `db:"Create Database"`
+	Database       string `db:"Database"`
+	CreateSQL      string `db:"Create Database"`
+	UseDatabaseSQL string `db:"-" json:"-"`
 }

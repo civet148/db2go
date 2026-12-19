@@ -1,6 +1,7 @@
 package schema
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -229,6 +230,36 @@ func TestPostgresGormTags(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestExportToSqlFilePostgres(t *testing.T) {
+	dir := t.TempDir()
+	out := dir + "/schema.sql"
+	cmd := &CmdFlags{Scheme: SCHEME_POSTGRES, Database: "app_db", ExportDDL: out}
+	ddl := &CreateDatabaseDDL{
+		Database:       "app_db",
+		CreateSQL:      `CREATE DATABASE "app_db"`,
+		UseDatabaseSQL: `\connect "app_db"`,
+	}
+	tables := []*TableSchema{
+		{TableName: "users", TableCreateSQL: "CREATE TABLE \"public\".\"users\" (\n    \"id\" bigserial NOT NULL\n)"},
+	}
+	if err := ExportToSqlFile(cmd, ddl, tables); err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(content)
+	for _, want := range []string{`CREATE DATABASE "app_db";`, `\connect "app_db"`, `CREATE TABLE "public"."users"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("SQL file does not contain %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "USE ") || strings.Contains(got, "`") {
+		t.Errorf("PostgreSQL SQL file should not contain MySQL USE/backticks:\n%s", got)
 	}
 }
 

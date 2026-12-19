@@ -298,6 +298,14 @@ func MakeDir(strDir string) (err error) {
 	return nil
 }
 
+func QuotePostgresIdentifier(name string) string {
+	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
+}
+
+func QuotePostgresLiteral(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
+}
+
 func handleColumnComment(comment string) string {
 	comment = strings.ReplaceAll(comment, "\r", "")  //回车
 	comment = strings.ReplaceAll(comment, "\n", "")  //换行

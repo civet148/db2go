@@ -87,12 +87,19 @@ func ExportToSqlFile(cmd *CmdFlags, ddl *CreateDatabaseDDL, tables []*TableSchem
 	if len(tables) == 0 {
 		return nil
 	}
-	var strDatabase = fmt.Sprintf("`%s`", cmd.Database)
 	var strTemplate string
-
 	strTemplate += ddl.CreateSQL + ";\n"
-	strTemplate += fmt.Sprintf(`USE %s;`, strDatabase)
-	strTemplate += "\n\n"
+	if strings.TrimSpace(ddl.UseDatabaseSQL) != "" {
+		strTemplate += ddl.UseDatabaseSQL + "\n\n"
+	} else if cmd.Scheme == SCHEME_POSTGRES || cmd.Scheme == SCHEME_OPEN_GAUSS {
+		dbName := ddl.Database
+		if dbName == "" {
+			dbName = cmd.Database
+		}
+		strTemplate += fmt.Sprintf("\\connect %s\n\n", QuotePostgresIdentifier(dbName))
+	} else {
+		strTemplate += fmt.Sprintf("USE `%s`;\n\n", cmd.Database)
+	}
 	for _, t := range tables {
 		strTemplate += "\n"
 		strTemplate += t.TableCreateSQL

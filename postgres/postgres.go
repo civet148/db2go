@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/civet148/db2go/internal/pgddl"
 	"github.com/civet148/db2go/schema"
 	"github.com/civet148/log"
 	"github.com/civet148/sqlca/v2"
@@ -185,10 +186,31 @@ func (m *ExporterPostgres) QueryTableIndexes(table *schema.TableSchema) (err err
 }
 
 func (m *ExporterPostgres) QueryCreateDatabaseDDL() (*schema.CreateDatabaseDDL, error) {
-	return nil, nil
+	cmd := m.GetCmd()
+	if cmd == nil || strings.TrimSpace(cmd.Database) == "" {
+		return nil, fmt.Errorf("no database selected")
+	}
+	return &schema.CreateDatabaseDDL{
+		Database:       cmd.Database,
+		CreateSQL:      pgddl.CreateDatabaseSQL(cmd.Database),
+		UseDatabaseSQL: fmt.Sprintf(`\connect %s`, schema.QuotePostgresIdentifier(cmd.Database)),
+	}, nil
 }
 
 func (m *ExporterPostgres) QueryTableCreateSQL(table *schema.TableSchema) error {
+	if table == nil {
+		return fmt.Errorf("table is nil")
+	}
+	if len(table.Columns) == 0 {
+		if err := m.QueryTableColumns(table); err != nil {
+			return err
+		}
+	}
+	strSQL, err := pgddl.BuildTableCreateSQL(m.Cmd.Engine, table)
+	if err != nil {
+		return log.Errorf("build table [%s] create SQL error [%s]", table.TableName, err.Error())
+	}
+	table.TableCreateSQL = strSQL
 	return nil
 }
 
