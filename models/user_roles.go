@@ -14,8 +14,8 @@ const (
 )
 
 type UserRole struct {
-	UserId    uint64    `json:"user_id" gorm:"column:user_id;type:bigint unsigned;primaryKey;index:fk_user_roles_user,priority:1;default:0;not null;"`
-	RoleId    uint64    `json:"role_id" gorm:"column:role_id;type:bigint unsigned;primaryKey;index:fk_user_roles_role,priority:1;default:0;not null;"`
+	UserId    uint64    `json:"user_id" gorm:"column:user_id;type:bigint unsigned;primaryKey;index:i_user,priority:1;default:0;not null;"`
+	RoleId    uint64    `json:"role_id" gorm:"column:role_id;type:bigint unsigned;primaryKey;index:i_role,priority:1;default:0;not null;"`
 	CreatedAt time.Time `json:"created_at" gorm:"column:created_at;type:timestamp;autoCreateTime;index:idx_user_roles_created_at,priority:1;default:CURRENT_TIMESTAMP;not null;" sqlca:"readonly"`
 	UpdatedAt time.Time `json:"updated_at" gorm:"column:updated_at;type:timestamp;autoUpdateTime;index:idx_user_roles_updated_at,priority:1;default:CURRENT_TIMESTAMP;not null;" sqlca:"readonly"`
 }

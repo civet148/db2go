@@ -105,10 +105,10 @@ CREATE TABLE `user_roles` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`user_id`,`role_id`),
-  KEY `fk_user_roles_role` (`role_id`),
   KEY `idx_user_roles_created_at` (`created_at`),
   KEY `idx_user_roles_updated_at` (`updated_at`),
-  KEY `fk_user_roles_user` (`user_id`)
+  KEY `i_role` (`role_id`) USING BTREE,
+  KEY `i_user` (`user_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `users` (
