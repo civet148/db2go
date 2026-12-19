@@ -265,6 +265,8 @@ type CmdFlags struct {
 	PackageName   string
 	Protobuf      bool
 	EnableDecimal bool
+	DisableGetter bool
+	EnableSetter  bool
 	GogoOptions   []string
 	Engine        *sqlca.Engine
 	JsonStyle     string

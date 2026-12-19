@@ -99,6 +99,18 @@ func WithEnableDecimal(enable bool) Option {
 	}
 }
 
+func WithDisableGetter(disable bool) Option {
+	return func(c *CmdFlags) {
+		c.DisableGetter = disable
+	}
+}
+
+func WithEnableSetter(enable bool) Option {
+	return func(c *CmdFlags) {
+		c.EnableSetter = enable
+	}
+}
+
 func WithSSH(ssh string) Option {
 	return func(c *CmdFlags) {
 		if ssh != "" {

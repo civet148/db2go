@@ -34,6 +34,8 @@ type GoFileTmplData struct {
 	ImportPackages []string
 	ImportVer      string
 	Columns        []ColumnTmplData
+	DisableGetter  bool
+	EnableSetter   bool
 }
 
 func (t *TableSchema) ExportTableSchema(cmd *CmdFlags) (err error) {
@@ -123,6 +125,8 @@ func (t *TableSchema) exportModels(cmd *CmdFlags) error {
 		ImportPackages: importPkgs,
 		ImportVer:      importSqlcaV3,
 		Columns:        cols,
+		DisableGetter:  cmd.DisableGetter,
+		EnableSetter:   cmd.EnableSetter,
 	}
 
 	tmpl := template.Must(template.New("go_model").Parse(goModelTmpl))

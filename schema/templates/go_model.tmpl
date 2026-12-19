@@ -23,10 +23,16 @@ type {{.StructName}} struct {
 func (do {{.StructName}}) DatabaseName() string { return "{{.DatabaseName}}" }
 func (do {{.StructName}}) TableName() string { return {{.TableNameConst}} }
 
+{{- if not .DisableGetter}}
+
 {{- range .Columns}}
 func (do {{$.StructName}}) Get{{.GoName}}() {{.GoType}} { return do.{{.GoName}} }
 {{- end}}
+{{- end}}
+
+{{- if .EnableSetter}}
 
 {{- range .Columns}}
 func (do *{{$.StructName}}) Set{{.GoName}}(v {{.GoType}}) { do.{{.GoName}} = v }
+{{- end}}
 {{- end}}

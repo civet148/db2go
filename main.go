@@ -17,12 +17,12 @@ import (
 )
 
 const (
-	Version     = "v3.12.1"
+	Version     = "v3.12.2"
 	ProgramName = "db2go"
 )
 
 var (
-	BuildTime = "2026-12-18"
+	BuildTime = "2026-12-19"
 	GitCommit = "<N/A>"
 )
 
@@ -109,6 +109,14 @@ func goFlags() []cli.Flag {
 			Aliases: []string{"D"},
 			Usage:   "decimal as sqlca.Decimal type",
 		},
+		&cli.BoolFlag{
+			Name:  "disable-getter",
+			Usage: "disable generating getter methods for table struct",
+		},
+		&cli.BoolFlag{
+			Name:  "enable-setter",
+			Usage: "enable generating setter methods for table struct",
+		},
 		&cli.StringFlag{
 			Name:  "ddl",
 			Usage: "export database DDL to file",
@@ -185,6 +193,8 @@ func buildCommonOptions(ctx *cli.Context) []schema.Option {
 		opts = append(opts, schema.WithSpecType(v))
 	}
 	opts = append(opts, schema.WithEnableDecimal(ctx.Bool("enable-decimal")))
+	opts = append(opts, schema.WithDisableGetter(ctx.Bool("disable-getter")))
+	opts = append(opts, schema.WithEnableSetter(ctx.Bool("enable-setter")))
 	opts = append(opts, schema.WithSSH(ctx.String("ssh")))
 	opts = append(opts, schema.WithFieldStyle(ctx.String("field-style")))
 	opts = append(opts, schema.WithExportDDL(ctx.String("ddl")))

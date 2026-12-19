@@ -24,6 +24,8 @@ OPTIONS:
    --readonly value, -R value   readonly columns split by comma
    --spec-type value, -S value  specify column as customized types, e.g 'user.detail=UserDetail, user.data=UserData'
    --enable-decimal, -D         decimal as sqlca.Decimal type (default: false)
+   --disable-getter             disable generating getter methods for table struct (default: false)
+   --enable-setter              enable generating setter methods for table struct (default: false)
    --ddl value                  export database DDL to file
    --help, -h                   show help (default: false)
 ```
