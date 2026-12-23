@@ -20,7 +20,7 @@ OPTIONS:
    --without value              exclude columns split by comma
    --ssh value                  ssh tunnel e.g ssh://root:123456@192.168.1.23:22
    --debug, -d                  open debug mode (default: false)
-   --tag value, -T value        export tags for golang
+   --tag value, -T value        export tags for golang (gorm and json are enabled by default, use -gorm/-json to disable them)
    --readonly value, -R value   readonly columns split by comma
    --spec-type value, -S value  specify column as customized types, e.g 'user.detail=UserDetail, user.data=UserData'
    --enable-decimal, -D         decimal as sqlca.Decimal type (default: false)
