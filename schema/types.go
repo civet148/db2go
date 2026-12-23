@@ -235,6 +235,7 @@ const (
 const (
 	HookType_Sqlca = "sqlca"
 	HookType_Gorm  = "gorm"
+	HookType_Json  = "json"
 )
 
 type SpecType struct {
@@ -259,6 +260,7 @@ type CmdFlags struct {
 	Without       []string
 	ReadOnly      []string
 	ExtraTags     []string
+	ExcludedTags  map[string]bool
 	ExcludeTables []string
 	Scheme        string
 	OutDir        string
@@ -283,6 +285,7 @@ type CmdFlags struct {
 func NewCmdFlags(opts ...Option) *CmdFlags {
 	c := &CmdFlags{
 		ProtoOptions: make(map[string]string),
+		ExtraTags:    []string{HookType_Gorm},
 	}
 	for _, opt := range opts {
 		opt(c)
@@ -292,11 +295,15 @@ func NewCmdFlags(opts ...Option) *CmdFlags {
 
 func (c CmdFlags) HasGorm() bool {
 	for _, tag := range c.ExtraTags {
-		if strings.Contains(tag, "gorm") {
+		if tag == HookType_Gorm {
 			return true
 		}
 	}
 	return false
+}
+
+func (c CmdFlags) HasJson() bool {
+	return !c.ExcludedTags[HookType_Json]
 }
 
 func (c *CmdFlags) String() string {

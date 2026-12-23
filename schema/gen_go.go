@@ -164,7 +164,9 @@ func buildColumnTags(cmd *CmdFlags, table *TableSchema, col TableColumn) string 
 	} else if cmd.JsonStyle == JSON_STYLE_BIG_CAMELCASE {
 		strJsonValue = BigCamelCase(col.Name)
 	}
-	tagValues = append(tagValues, fmt.Sprintf(`json:"%v"`, strJsonValue))
+	if cmd.HasJson() {
+		tagValues = append(tagValues, fmt.Sprintf(`json:"%v"`, strJsonValue))
+	}
 	if !cmd.HasGorm() {
 		tagValues = append(tagValues, fmt.Sprintf(`db:"%v"`, col.Name))
 	}

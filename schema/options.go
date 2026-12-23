@@ -56,16 +56,39 @@ func WithTableFilter(table string) Option {
 
 func WithTags(tags []string) Option {
 	return func(c *CmdFlags) {
-		c.ExtraTags = tags
-		var hasGorm bool
+		excluded := make(map[string]bool)
+		var extraTags []string
 		for _, tag := range tags {
-			if tag == "gorm" {
+			tag = strings.TrimSpace(tag)
+			if tag == "" {
+				continue
+			}
+			if strings.HasPrefix(tag, "-") {
+				excluded[strings.TrimPrefix(tag, "-")] = true
+				continue
+			}
+			if tag == HookType_Json {
+				continue
+			}
+			extraTags = append(extraTags, tag)
+		}
+
+		var result []string
+		var hasGorm bool
+		for _, tag := range extraTags {
+			if excluded[tag] {
+				continue
+			}
+			if tag == HookType_Gorm {
 				hasGorm = true
 			}
+			result = append(result, tag)
 		}
-		if !hasGorm {
-			c.ExtraTags = append(c.ExtraTags, "gorm")
+		if !excluded[HookType_Gorm] && !hasGorm {
+			result = append(result, HookType_Gorm)
 		}
+		c.ExtraTags = result
+		c.ExcludedTags = excluded
 	}
 }
 

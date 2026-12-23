@@ -96,7 +96,8 @@ CREATE TABLE `user_profiles` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `idx_user_profiles_user_id` (`user_id`),
   KEY `idx_user_profiles_created_at` (`created_at`),
-  KEY `idx_user_profiles_updated_at` (`updated_at`)
+  KEY `idx_user_profiles_updated_at` (`updated_at`),
+  CONSTRAINT `fk_users_profile` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `user_roles` (
@@ -108,7 +109,9 @@ CREATE TABLE `user_roles` (
   KEY `idx_user_roles_created_at` (`created_at`),
   KEY `idx_user_roles_updated_at` (`updated_at`),
   KEY `i_role` (`role_id`) USING BTREE,
-  KEY `i_user` (`user_id`) USING BTREE
+  KEY `i_user` (`user_id`) USING BTREE,
+  KEY `fk_user_roles_user` (`user_id`),
+  KEY `fk_user_roles_role` (`role_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE `users` (
@@ -131,4 +134,4 @@ CREATE TABLE `users` (
   KEY `idx_users_updated_at` (`updated_at`),
   KEY `idx_users_left_val` (`left_val`),
   KEY `idx_users_right_val` (`right_val`)
-) ENGINE=InnoDB AUTO_INCREMENT=651182977958876877 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=651489617501296333 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

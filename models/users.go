@@ -16,20 +16,16 @@ const (
 )
 
 type User struct {
-	// 用户ID
-	Id uint64 `json:"id" gorm:"column:id;type:bigint unsigned;primaryKey;autoIncrement;not null;"`
-	/*
-	  用户名
-	*/
-	UserName  string        `json:"user_name" gorm:"column:user_name;type:varchar(32);uniqueIndex:idx_users_user_name,priority:1;null;" sqlca:"nullable"`
-	State     int8          `json:"state" gorm:"column:state;type:tinyint(1);default:0;null;" sqlca:"nullable"`
-	Email     string        `json:"email" gorm:"column:email;type:varchar(64);uniqueIndex:idx_users_email,priority:1;null;" sqlca:"nullable"`
-	ExtraData UserExtraData `json:"extra_data" gorm:"column:extra_data;type:json;serializer:json;null;" sqlca:"nullable"`
-	LeftVal   int64         `json:"left_val" gorm:"column:left_val;type:bigint;index:idx_users_left_val,priority:1;null;" sqlca:"nullable"`
-	RightVal  int64         `json:"right_val" gorm:"column:right_val;type:bigint;index:idx_users_right_val,priority:1;null;" sqlca:"nullable"`
-	Depth     int64         `json:"depth" gorm:"column:depth;type:bigint;null;" sqlca:"nullable"`
-	ParentId  int64         `json:"parent_id" gorm:"column:parent_id;type:bigint;default:0;null;" sqlca:"nullable"`
-	RootPath  any           `json:"root_path" gorm:"column:root_path;type:json;serializer:json;null;" sqlca:"nullable"`
+	Id        uint64        `json:"id" gorm:"column:id;type:bigint unsigned;primaryKey;autoIncrement;not null;" db:"id"`
+	UserName  string        `json:"user_name" gorm:"column:user_name;type:varchar(32);uniqueIndex:idx_users_user_name,priority:1;null;" sqlca:"nullable" db:"user_name"`
+	State     int8          `json:"state" gorm:"column:state;type:tinyint(1);default:0;null;" sqlca:"nullable" db:"state"`
+	Email     string        `json:"email" gorm:"column:email;type:varchar(64);uniqueIndex:idx_users_email,priority:1;null;" sqlca:"nullable" db:"email"`
+	ExtraData UserExtraData `json:"extra_data" gorm:"column:extra_data;type:json;serializer:json;null;" sqlca:"nullable" db:"extra_data"`
+	LeftVal   int64         `json:"left_val" gorm:"column:left_val;type:bigint;index:idx_users_left_val,priority:1;null;" sqlca:"nullable" db:"left_val"`
+	RightVal  int64         `json:"right_val" gorm:"column:right_val;type:bigint;index:idx_users_right_val,priority:1;null;" sqlca:"nullable" db:"right_val"`
+	Depth     int64         `json:"depth" gorm:"column:depth;type:bigint;null;" sqlca:"nullable" db:"depth"`
+	ParentId  int64         `json:"parent_id" gorm:"column:parent_id;type:bigint;default:0;null;" sqlca:"nullable" db:"parent_id"`
+	RootPath  any           `json:"root_path" gorm:"column:root_path;type:json;serializer:json;null;" sqlca:"nullable" db:"root_path"`
 }
 
 func (do User) DatabaseName() string { return "test" }

@@ -17,12 +17,12 @@ import (
 )
 
 const (
-	Version     = "v3.12.3"
+	Version     = "v3.13.0"
 	ProgramName = "db2go"
 )
 
 var (
-	BuildTime = "2026-12-19"
+	BuildTime = "2026-12-23"
 	GitCommit = "<N/A>"
 )
 
@@ -92,7 +92,7 @@ func goFlags() []cli.Flag {
 		&cli.StringFlag{
 			Name:    "tag",
 			Aliases: []string{"T"},
-			Usage:   "export tags for golang",
+			Usage:   "export tags for golang (gorm and json are enabled by default, use -gorm/-json to disable them)",
 		},
 		&cli.StringFlag{
 			Name:    "readonly",
@@ -205,10 +205,8 @@ func buildCommonOptions(ctx *cli.Context) []schema.Option {
 func runGo(ctx *cli.Context) error {
 	opts := buildCommonOptions(ctx)
 
-	if v := ctx.String("tag"); v != "" {
-		tags := schema.TrimSpaceSlice(schema.Split(v))
-		opts = append(opts, schema.WithTags(tags))
-	}
+	tags := schema.TrimSpaceSlice(schema.Split(ctx.String("tag")))
+	opts = append(opts, schema.WithTags(tags))
 	if v := ctx.String("readonly"); v != "" {
 		opts = append(opts, schema.WithReadOnly(schema.TrimSpaceSlice(schema.Split(v))))
 	}
